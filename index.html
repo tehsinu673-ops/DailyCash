@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>SRA Premium - Login</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <style>
+        body { font-family: 'Poppins', sans-serif; background-color: #f1f5f9; -webkit-tap-highlight-color: transparent; }
+        
+        /* Gradients */
+        .app-gradient { background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); }
+        .popup-gradient { background: linear-gradient(90deg, #4f46e5 0%, #9333ea 50%, #db2777 100%); }
+        .btn-gradient { background: linear-gradient(90deg, #a855f7 0%, #d946ef 100%); }
+        
+        /* Animations */
+        .fade-in { animation: fadeIn 0.4s ease-out; }
+        .slide-up { animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
+        .spin { animation: spin 1s linear infinite; }
+        
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes slideUp { from { transform: translateY(50px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* Toast Notification */
+        #toast { visibility: hidden; min-width: 280px; background-color: rgba(0,0,0,0.9); color: #fff; text-align: center; border-radius: 50px; padding: 12px; position: fixed; z-index: 200; left: 50%; bottom: 100px; transform: translateX(-50%); font-size: 13px; box-shadow: 0 4px 15px rgba(0,0,0,0.3); }
+        #toast.show { visibility: visible; animation: fadein 0.5s, fadeout 0.5s 2.5s; }
+        @keyframes fadein { from {bottom: 80px; opacity: 0;} to {bottom: 100px; opacity: 1;} }
+        @keyframes fadeout { from {bottom: 100px; opacity: 1;} to {bottom: 80px; opacity: 0;} }
+
+        /* Auth Screen Styles */
+        .auth-input { width: 100%; padding: 14px; border-radius: 12px; border: 1px solid #e2e8f0; margin-bottom: 12px; outline: none; font-size: 14px; }
+        .auth-input:focus { border-color: #4f46e5; box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1); }
+    </style>
+</head>
+<body class="bg-slate-100 relative h-screen overflow-hidden">
+
+    <!-- === LOADING SPINNER === -->
+    <div id="loadingScreen" class="fixed inset-0 bg-slate-100 z-[150] flex flex-col items-center justify-center">
+        <div class="w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full spin mb-4"></div>
+        <p class="text-xs font-bold text-gray-500">Connecting to Firebase...</p>
+    </div>
+
+    <!-- === AUTH SCREEN (LOGIN/SIGNUP) === -->
+    <div id="authContainer" class="fixed inset-0 z-[140] bg-white flex flex-col justify-center px-8 hidden">
+        <div class="text-center mb-8">
+            <div class="w-16 h-16 bg-gradient-to-tr from-blue-600 to-purple-600 rounded-2xl mx-auto flex items-center justify-center shadow-xl shadow-blue-500/30 mb-4">
+                <i class="fas fa-gem text-white text-3xl"></i>
+            </div>
+            <h1 class="text-2xl font-extrabold text-gray-800">SRA Premium</h1>
+            <p class="text-sm text-gray-500">Secure Investment Platform</p>
+        </div>
+
+        <div id="loginForm" class="fade-in">
+            <h2 class="text-xl font-bold mb-4 text-gray-800">Welcome Back</h2>
+            <input type="email" id="loginEmail" class="auth-input" placeholder="Email Address">
+            <input type="password" id="loginPass" class="auth-input" placeholder="Password">
+            <button onclick="handleLogin()" class="w-full btn-gradient text-white py-4 rounded-xl font-bold shadow-lg shadow-purple-500/30 active:scale-95 transition mb-4">LOG IN</button>
+            <p class="text-center text-sm text-gray-500">Don't have an account? <span onclick="toggleAuth('register')" class="text-blue-600 font-bold cursor-pointer">Sign Up</span></p>
+        </div>
+
+        <div id="registerForm" class="hidden fade-in">
+            <h2 class="text-xl font-bold mb-4 text-gray-800">Create Account</h2>
+            <input type="email" id="regEmail" class="auth-input" placeholder="Email Address">
+            <input type="password" id="regPass" class="auth-input" placeholder="Password (Min 6 chars)">
+            <button onclick="handleRegister()" class="w-full bg-black text-white py-4 rounded-xl font-bold shadow-lg active:scale-95 transition mb-4">CREATE ACCOUNT</button>
+            <p class="text-center text-sm text-gray-500">Already have an account? <span onclick="toggleAuth('login')" class="text-blue-600 font-bold cursor-pointer">Log In</span></p>
+        </div>
+    </div>
+
+    <!-- === MAIN APP (HIDDEN UNTIL LOGIN) === -->
+    <div id="appContainer" class="hidden h-full overflow-y-auto pb-24">
+        
+        <!-- === HEADER === -->
+        <div class="app-gradient p-6 pb-24 rounded-b-[40px] text-white shadow-xl relative z-10">
+            <div class="flex justify-between items-center mb-6">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 bg-yellow-500 rounded-full flex items-center justify-center text-black shadow-lg shadow-yellow-500/50">
+                        <i class="fas fa-crown text-xl"></i>
+                    </div>
+                    <div>
+                        <h2 class="font-bold text-sm" id="userIdDisplay">User_...</h2>
+                        <span class="text-[10px] bg-white/20 px-2 py-0.5 rounded font-bold uppercase">Online & Secure</span>
+                    </div>
+                </div>
+                <div onclick="showToast('Support: Online 24/7')" class="bg-white/10 p-2 rounded-full cursor-pointer hover:bg-white/20 transition">
+                    <i class="fas fa-headset text-xl"></i>
+                </div>
+            </div>
+
+            <div class="text-center">
+                <p class="text-[10px] text-gray-400 font-bold uppercase tracking-widest">Total Assets (PKR)</p>
+                <h1 class="text-5xl font-extrabold mt-2 tracking-tighter" id="displayBalance">...</h1>
+                
+                <div class="flex justify-center gap-3 mt-6">
+                    <div class="bg-white/10 backdrop-blur-md px-4 py-3 rounded-2xl border border-white/10 w-1/2">
+                        <p class="text-[10px] text-gray-400 uppercase">Today's Profit</p>
+                        <p class="text-green-400 font-bold text-lg" id="displayToday">...</p>
+                    </div>
+                    <div class="bg-white/10 backdrop-blur-md px-4 py-3 rounded-2xl border border-white/10 w-1/2">
+                        <p class="text-[10px] text-gray-400 uppercase">Team Earn</p>
+                        <p class="text-yellow-400 font-bold text-lg" id="displayTeam">...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- === MAIN CONTENT AREA === -->
+        <div id="mainContainer" class="px-4 -mt-12 relative z-20 pb-10">
+            <!-- Content injected via JS -->
+        </div>
+
+        <!-- === BOTTOM NAVIGATION === -->
+        <div class="fixed bottom-0 w-full bg-white border-t border-gray-200 px-2 py-2 pb-6 flex justify-between items-end z-50 rounded-t-[25px] shadow-[0_-5px_20px_rgba(0,0,0,0.05)]">
+            <button onclick="switchTab('home')" class="nav-item active-nav flex flex-col items-center gap-1 text-gray-800 w-1/5">
+                <i class="fas fa-home text-xl"></i> <span class="text-[10px] font-bold">Home</span>
+            </button>
+            <button onclick="switchTab('work')" class="nav-item flex flex-col items-center gap-1 text-gray-400 w-1/5">
+                <i class="fas fa-hammer text-xl"></i> <span class="text-[10px] font-medium">Work</span>
+            </button>
+            <div class="relative -top-8 w-1/5 flex justify-center">
+                <button onclick="switchTab('invest')" class="w-14 h-14 bg-gray-900 rounded-full flex flex-col items-center justify-center text-yellow-500 shadow-xl shadow-gray-900/40 border-[4px] border-white transform active:scale-95 transition">
+                    <i class="fas fa-plus text-2xl"></i>
+                </button>
+            </div>
+            <button onclick="switchTab('team')" class="nav-item flex flex-col items-center gap-1 text-gray-400 w-1/5">
+                <i class="fas fa-users text-xl"></i> <span class="text-[10px] font-medium">Team</span>
+            </button>
+            <button onclick="switchTab('mine')" class="nav-item flex flex-col items-center gap-1 text-gray-400 w-1/5">
+                <i class="fas fa-user text-xl"></i> <span class="text-[10px] font-medium">Me</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- === WHATSAPP POPUP === -->
+    <div id="waPopup" class="fixed inset-0 bg-black/80 hidden z-[90] flex items-center justify-center p-6 fade-in">
+        <div class="bg-[#1a1a1a] w-full max-w-sm rounded-[25px] overflow-hidden slide-up relative border border-gray-700 shadow-2xl">
+            <button onclick="closeWaPopup()" class="absolute top-2 right-3 text-white/50 hover:text-white z-20">
+                <i class="fas fa-times text-lg"></i>
+            </button>
+            <div class="popup-gradient p-4 text-center relative overflow-hidden">
+                <div class="relative z-10 flex items-center justify-center gap-2">
+                    <div class="w-2 h-2 rounded-full bg-green-400 animate-pulse"></div>
+                    <p class="text-[10px] font-bold text-white tracking-wide leading-tight">
+                        Follow Whatsapp Channel For Only For Special Members Gifts & Reward Bonus 🎁💴💰
+                    </p>
+                </div>
+            </div>
+            <div class="p-6 pt-4">
+                <h3 class="text-white font-semibold mb-3">Whatsapp</h3>
+                <div class="bg-[#2a2a2a] rounded-2xl p-3 flex items-center justify-between gap-3 border border-gray-700 mb-6">
+                    <div class="flex items-center gap-3 overflow-hidden">
+                        <i class="fab fa-whatsapp text-2xl text-white"></i>
+                        <div class="text-left overflow-hidden">
+                            <p class="text-[10px] text-gray-400">WhatsApp Channel</p>
+                            <p class="text-xs text-blue-400 truncate" id="popupDisplayLink">Loading...</p>
+                        </div>
+                    </div>
+                    <button onclick="copyWaLink()" class="text-white/70 hover:text-white p-2">
+                        <i class="far fa-copy text-lg"></i>
+                    </button>
+                </div>
+                <a id="waLinkBtn" href="#" target="_blank" class="block w-full btn-gradient text-white text-center py-3.5 rounded-full font-bold text-sm shadow-lg shadow-purple-500/20 active:scale-95 transition">
+                    Join Now
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- === ADMIN MODAL === -->
+    <div id="adminModal" class="fixed inset-0 bg-black/80 hidden z-[100] flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-sm rounded-2xl p-4 h-[80vh] overflow-y-auto relative">
+            <button onclick="document.getElementById('adminModal').classList.add('hidden')" class="absolute top-4 right-4 text-red-500 font-bold"><i class="fas fa-times text-xl"></i></button>
+            <h2 class="text-xl font-bold mb-4 text-gray-800">Admin Panel</h2>
+            
+            <div class="mb-6 bg-gray-50 p-3 rounded-xl border">
+                <h3 class="font-bold text-sm mb-2">WhatsApp Channel Link</h3>
+                <input type="text" id="adminWaInput" class="w-full border p-2 rounded text-xs mb-2" placeholder="Paste full link here">
+                <button onclick="saveWaLink()" class="bg-black text-white px-4 py-2 rounded text-xs font-bold w-full">Update Link</button>
+            </div>
+
+            <div class="space-y-4">
+                <div>
+                    <h3 class="font-bold text-sm bg-blue-50 text-blue-800 p-2 rounded">Pending Deposits</h3>
+                    <div id="adminDepList" class="space-y-2 mt-2"></div>
+                </div>
+                <div>
+                    <h3 class="font-bold text-sm bg-red-50 text-red-800 p-2 rounded">Pending Withdrawals</h3>
+                    <div id="adminWithList" class="space-y-2 mt-2"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- === TOAST === -->
+    <div id="toast">Notification</div>
+
+    <!-- === FIREBASE SDKs === -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-app.js";
+        import { getAnalytics } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-analytics.js";
+        import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-auth.js";
+        import { getDatabase, ref, set, get, child, update } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-database.js";
+
+        // 1. FIREBASE CONFIG
+        const firebaseConfig = {
+            apiKey: "AIzaSyD88cYTn-A78Jb4yxFD-L472hCtGq3J430",
+            authDomain: "sra-821aa.firebaseapp.com",
+            databaseURL: "https://sra-821aa-default-rtdb.firebaseio.com",
+            projectId: "sra-821aa",
+            storageBucket: "sra-821aa.firebasestorage.app",
+            messagingSenderId: "417677137399",
+            appId: "1:417677137399:web:384a0af2d9060e4de98af2",
+            measurementId: "G-KSKYHWS61G"
+        };
+
+        // 2. INIT FIREBASE
+        const app = initializeApp(firebaseConfig);
+        const analytics = getAnalytics(app);
+        const auth = getAuth(app);
+        const db = getDatabase(app);
+
+        // 3. GLOBAL VARIABLES
+        let user = {
+            email: "",
+            balance: 0,
+            todayEarn: 0,
+            teamEarn: 0,
+            activePlans: [],
+            deposits: [],
+            withdraws: [],
+            settings: { waLink: "https://whatsapp.com" }
+        };
+        let userId = null; // Will be set from Auth
+
+        // 4. MAIN FUNCTIONS EXPOSED TO WINDOW
+        window.switchTab = switchTab;
+        window.buyPlan = buyPlan;
+        window.claimMining = claimMining;
+        window.simReferral = simReferral;
+        window.submitDep = submitDep;
+        window.submitWithdraw = submitWithdraw;
+        window.setMethod = setMethod;
+        window.copyPay = copyPay;
+        window.copyWaLink = copyWaLink;
+        window.closeWaPopup = closeWaPopup;
+        window.openAdmin = openAdmin;
+        window.saveWaLink = saveWaLink;
+        window.adminAction = adminAction;
+        window.showToast = showToast;
+        
+        // AUTH FUNCTIONS
+        window.handleLogin = handleLogin;
+        window.handleRegister = handleRegister;
+        window.handleLogout = handleLogout;
+        window.toggleAuth = toggleAuth;
+
+        // 5. AUTH LOGIC
+        function toggleAuth(screen) {
+            if(screen === 'register') {
+                document.getElementById('loginForm').classList.add('hidden');
+                document.getElementById('registerForm').classList.remove('hidden');
+            } else {
+                document.getElementById('registerForm').classList.add('hidden');
+                document.getElementById('loginForm').classList.remove('hidden');
+            }
+        }
+
+        async function handleLogin() {
+            const email = document.getElementById('loginEmail').value;
+            const pass = document.getElementById('loginPass').value;
+            if(!email || !pass) return showToast("Please fill all fields");
+
+            try {
+                await signInWithEmailAndPassword(auth, email, pass);
+                // Observer will handle transition
+            } catch (error) {
+                showToast("Login Failed: " + error.code.replace('auth/', ''));
+            }
+        }
+
+        async function handleRegister() {
+            const email = document.getElementById('regEmail').value;
+            const pass = document.getElementById('regPass').value;
+            if(!email || !pass) return showToast("Please fill all fields");
+            if(pass.length < 6) return showToast("Password min 6 chars");
+
+            try {
+                const userCred = await createUserWithEmailAndPassword(auth, email, pass);
+                userId = userCred.user.uid;
+                // Save Initial Data
+                user.email = email;
+                await set(ref(db, 'users/' + userId), user);
+                // Observer will handle transition
+            } catch (error) {
+                showToast("Register Failed: " + error.code.replace('auth/', ''));
+            }
+        }
+
+        function handleLogout() {
+            signOut(auth).then(() => {
+                showToast("Logged Out");
+                location.reload();
+            });
+        }
+
+        // 6. AUTH OBSERVER (ENTRY POINT)
+        onAuthStateChanged(auth, async (currentUser) => {
+            if (currentUser) {
+                // User is signed in
+                userId = currentUser.uid;
+                document.getElementById('authContainer').classList.add('hidden');
+                document.getElementById('appContainer').classList.remove('hidden');
+                document.getElementById('loadingScreen').classList.remove('hidden'); // Show loading while fetching DB
+                
+                await initAppData();
+            } else {
+                // User is signed out
+                document.getElementById('loadingScreen').classList.add('hidden');
+                document.getElementById('authContainer').classList.remove('hidden');
+                document.getElementById('appContainer').classList.add('hidden');
+            }
+        });
+
+        // 7. APP LOGIC
+        async function initAppData() {
+            document.getElementById('userIdDisplay').innerText = userId.substring(0, 8);
+            
+            // Load Data from Firebase
+            const dbRef = ref(db);
+            try {
+                const snapshot = await get(child(dbRef, `users/${userId}`));
+                if (snapshot.exists()) {
+                    user = snapshot.val();
+                    // Fix structure if missing
+                    if(!user.deposits) user.deposits = [];
+                    if(!user.withdraws) user.withdraws = [];
+                    if(!user.activePlans) user.activePlans = [];
+                    if(!user.settings) user.settings = { waLink: "https://whatsapp.com" };
+                } else {
+                    // Fallback if data missing but auth exists
+                    user.email = auth.currentUser.email;
+                    saveUser();
+                }
+            } catch (error) {
+                console.error(error);
+                showToast("Connection Error!");
+            }
+
+            // Hide Loading & Show UI
+            document.getElementById('loadingScreen').classList.add('hidden');
+            switchTab('home');
+            updateUI();
+
+            // WhatsApp Popup Logic
+            setTimeout(() => {
+                const link = user.settings.waLink || "https://whatsapp.com";
+                document.getElementById('waLinkBtn').href = link;
+                document.getElementById('popupDisplayLink').innerText = link;
+                document.getElementById('waPopup').classList.remove('hidden');
+            }, 1500);
+        }
+
+        function saveUser() {
+            set(ref(db, 'users/' + userId), user)
+                .then(() => {
+                    updateUI();
+                })
+                .catch((error) => {
+                    showToast("Save Failed: " + error.message);
+                });
+        }
+
+        // --- INVESTMENT LOGIC ---
+
+        const plans = [
+            { id: 1, name: "Student Plan", price: 600, daily: 18, color: "bg-teal-600" },
+            { id: 2, name: "Starter Kit", price: 2000, daily: 60, color: "bg-blue-600" },
+            { id: 3, name: "Bronze VIP", price: 5000, daily: 150, color: "bg-indigo-600" },
+            { id: 4, name: "Silver VIP", price: 10000, daily: 300, color: "bg-violet-600" },
+            { id: 5, name: "Gold VIP", price: 25000, daily: 750, color: "bg-yellow-600" },
+            { id: 6, name: "Platinum VIP", price: 50000, daily: 1500, color: "bg-orange-600" },
+            { id: 7, name: "Diamond Tycoon", price: 100000, daily: 3000, color: "bg-red-600" }
+        ];
+
+        const payInfo = {
+            easypaisa: { name: "EasyPaisa", num: "03019016682", title: "SRA Official" },
+            jazzcash: { name: "JazzCash", num: "03319397920", title: "SRA Finance" }
+        };
+
+        function switchTab(tab) {
+            const container = document.getElementById('mainContainer');
+            
+            document.querySelectorAll('.nav-item').forEach(el => {
+                el.classList.remove('text-black', 'font-bold');
+                el.classList.add('text-gray-400');
+            });
+            
+            const map = {home:0, work:1, team:3, mine:4};
+            if(map[tab] !== undefined) {
+                document.querySelectorAll('.nav-item')[map[tab]].classList.replace('text-gray-400', 'text-black');
+            }
+
+            if(tab === 'home') renderHome(container);
+            else if(tab === 'work') renderWork(container);
+            else if(tab === 'invest') renderDeposit(container);
+            else if(tab === 'team') renderTeam(container);
+            else if(tab === 'mine') renderProfile(container);
+            else if(tab === 'withdraw') renderWithdraw(container);
+        }
+
+        // --- RENDERERS ---
+        function renderHome(container) {
+            container.innerHTML = `
+                <div class="flex gap-3 mb-6">
+                    <button onclick="switchTab('invest')" class="flex-1 bg-white p-4 rounded-2xl shadow-sm flex items-center justify-center gap-2 text-green-600 font-bold shadow-green-100 border border-green-50 active:scale-95 transition">
+                        <i class="fas fa-plus-circle text-xl"></i> Deposit
+                    </button>
+                    <button onclick="switchTab('withdraw')" class="flex-1 bg-white p-4 rounded-2xl shadow-sm flex items-center justify-center gap-2 text-red-500 font-bold shadow-red-100 border border-red-50 active:scale-95 transition">
+                        <i class="fas fa-wallet text-xl"></i> Withdraw
+                    </button>
+                </div>
+                <div class="bg-white p-3 rounded-[20px] shadow-sm mb-5 flex items-center gap-3 fade-in border border-gray-100">
+                    <i class="fab fa-whatsapp text-green-500 text-xl"></i>
+                    <marquee class="text-xs font-medium text-gray-500">Official SRA: Payments are processed daily. Invite friends to earn high commissions.</marquee>
+                </div>
+                <h3 class="font-bold text-gray-800 text-lg mb-3 px-1 fade-in">Investment Plans</h3>
+                <div class="space-y-4 pb-20 fade-in">
+                    ${plans.map(p => `
+                        <div class="bg-white rounded-[20px] shadow-sm border border-gray-100 overflow-hidden relative p-5">
+                            <div class="flex justify-between items-start mb-2">
+                                <div><h4 class="font-bold text-gray-800 text-lg">${p.name}</h4><p class="text-[10px] text-gray-400">Lifetime Earning</p></div>
+                                <h2 class="text-xl font-black text-blue-700">Rs ${p.price.toLocaleString()}</h2>
+                            </div>
+                            <div class="flex items-center gap-3 my-3 text-xs text-gray-500">
+                                <span class="bg-gray-100 px-2 py-1 rounded">Daily: <b>Rs ${p.daily}</b></span>
+                                <span class="bg-gray-100 px-2 py-1 rounded">Profit: <b>3%</b></span>
+                            </div>
+                            <button onclick="buyPlan(${p.id})" class="w-full ${p.color} text-white py-3 rounded-xl text-sm font-bold shadow-lg active:scale-95 transition">INVEST NOW</button>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+
+        function renderWork(container) {
+            const today = new Date().toDateString();
+            const activeHtml = user.activePlans.length === 0 
+                ? `<div class="text-center py-16 opacity-50 fade-in"><i class="fas fa-solar-panel text-5xl text-gray-300 mb-4"></i><p>No Active Plans</p></div>`
+                : user.activePlans.map((up, idx) => {
+                    const p = plans.find(x => x.id === up.id);
+                    const isClaimed = up.lastClaim === today;
+                    return `
+                    <div class="bg-white p-5 rounded-[20px] shadow-sm mb-4 border-l-4 border-blue-600 fade-in relative">
+                        <div class="flex justify-between items-center mb-3">
+                            <div><h4 class="font-bold text-gray-800">${p.name}</h4><p class="text-[10px] text-gray-400">Resets Daily 12:00 AM</p></div>
+                            <span class="text-xs font-bold text-green-600">+Rs ${p.daily}</span>
+                        </div>
+                        <button onclick="claimMining(${idx})" class="w-full py-3 rounded-lg font-bold text-xs transition ${isClaimed ? 'bg-gray-100 text-gray-400 cursor-not-allowed' : 'bg-blue-600 text-white shadow-lg active:scale-95'}" ${isClaimed?'disabled':''}>
+                            ${isClaimed ? 'COMPLETED TODAY' : 'CLICK TO EARN RS ' + p.daily}
+                        </button>
+                    </div>`;
+                }).join('');
+            container.innerHTML = `<div class="text-center mb-6 fade-in"><h2 class="text-xl font-bold">Daily Income</h2></div><div class="pb-20">${activeHtml}</div>`;
+        }
+
+        function renderTeam(container) {
+             container.innerHTML = `
+                <div class="bg-gradient-to-r from-gray-900 to-black text-white p-6 rounded-[30px] shadow-lg mb-6 text-center relative overflow-hidden fade-in">
+                    <div class="relative z-10"><p class="text-xs opacity-70 uppercase">Team Commission</p><h1 class="text-4xl font-black mt-2">Rs ${user.teamEarn.toLocaleString()}</h1></div>
+                </div>
+                <div class="bg-yellow-50 border border-yellow-100 p-3 rounded-xl mb-6 fade-in flex items-center gap-3">
+                     <i class="fas fa-bolt text-yellow-600"></i><p class="text-[10px] text-yellow-700 leading-tight"><b>System:</b> Commissions are added <b>automatically</b> when team deposits.</p>
+                </div>
+                <div class="bg-white p-5 rounded-[25px] shadow-sm mb-6 fade-in">
+                    <h3 class="font-bold text-gray-800 text-sm mb-4">Commission Simulator</h3>
+                    <div class="space-y-3">
+                        ${renderRefBtn(1, 'Level 1 (Direct)', '10%', 2000, 200)}
+                        ${renderRefBtn(2, 'Level 2 (Indirect)', '5%', 2000, 100)}
+                        ${renderRefBtn(3, 'Level 3 (Chain)', '2%', 2000, 40)}
+                    </div>
+                </div>
+                <div class="bg-gray-200 p-4 rounded-xl text-center fade-in">
+                    <p class="text-xs text-gray-600 font-bold mb-1">Your Invite Link</p>
+                    <div class="bg-white p-2 rounded border text-xs text-blue-600 font-mono truncate">https://sragroup.vip/u/register?ref=${userId}</div>
+                    <button onclick="showToast('Link Copied!')" class="mt-2 text-[10px] bg-gray-800 text-white px-3 py-1 rounded">Copy Link</button>
+                </div>
+            `;
+        }
+
+        function renderRefBtn(lvl, title, pct, dep, earn) {
+            return `<button onclick="simReferral(${lvl}, ${earn})" class="w-full flex justify-between items-center p-3 rounded-xl border border-gray-100 hover:border-blue-500 hover:bg-blue-50 transition active:scale-95"><div class="text-left"><p class="text-xs font-bold text-gray-800">${title}</p><p class="text-[10px] text-gray-500">User deposits Rs ${dep}</p></div><div class="text-right"><span class="text-xs font-bold text-green-600">+Rs ${earn}</span><p class="text-[10px] text-gray-400">${pct} Comm.</p></div></button>`;
+        }
+
+        let currMethod = 'easypaisa';
+        function renderDeposit(container) {
+            container.innerHTML = `
+                <div class="bg-white p-6 rounded-[25px] shadow-sm mb-6 fade-in relative z-20">
+                    <h3 class="font-bold text-center text-gray-800 mb-6">Deposit Money</h3>
+                    <div class="flex gap-2 mb-4">
+                        <button onclick="setMethod('easypaisa')" id="btn-ep" class="flex-1 py-3 border bg-green-50 text-green-700 font-bold text-xs rounded-xl">EasyPaisa</button>
+                        <button onclick="setMethod('jazzcash')" id="btn-jc" class="flex-1 py-3 border bg-white text-gray-500 font-bold text-xs rounded-xl">JazzCash</button>
+                    </div>
+                    <div class="bg-gray-50 p-4 rounded-xl border mb-4 text-center">
+                        <p class="text-[10px] text-gray-500 uppercase">Send Money To</p>
+                        <h2 class="text-xl font-bold text-gray-800 my-1" id="payNum">${payInfo.easypaisa.num}</h2>
+                        <p class="text-xs text-gray-500 mb-2" id="payTitle">${payInfo.easypaisa.title}</p>
+                        <button onclick="copyPay()" class="text-[10px] bg-gray-200 px-3 py-1 rounded">Copy Number</button>
+                    </div>
+                    <div class="space-y-3">
+                        <input type="number" id="depAmt" placeholder="Amount (Min 600)" class="w-full border p-3 rounded-xl text-sm font-bold outline-none bg-transparent">
+                        <input type="text" id="trxId" placeholder="Transaction ID (TRX)" class="w-full border p-3 rounded-xl text-sm font-bold outline-none bg-transparent">
+                        <div class="border-2 border-dashed border-gray-300 rounded-xl p-3 text-center bg-gray-50">
+                            <input type="file" id="ss" class="hidden" onchange="document.getElementById('ss-label').innerHTML = '<i class=\'fas fa-check text-green-500\'></i> Screenshot Attached'">
+                            <label for="ss" id="ss-label" class="text-xs font-bold text-gray-400 flex flex-col items-center gap-1 cursor-pointer"><i class="fas fa-camera text-lg text-blue-400"></i> Upload Proof</label>
+                        </div>
+                    </div>
+                    <button onclick="submitDep()" class="w-full bg-black text-white py-3.5 mt-6 rounded-xl font-bold shadow-xl active:scale-95 transition">SUBMIT REQUEST</button>
+                </div>
+                <div class="bg-white p-4 rounded-[20px] shadow-sm fade-in mb-20"><h4 class="font-bold text-gray-700 text-sm mb-3">Deposit History</h4><div id="histList" class="space-y-2 text-xs"></div></div>
+            `;
+            renderHistoryList();
+        }
+
+        function renderWithdraw(container) {
+            container.innerHTML = `
+                <div class="bg-white p-6 rounded-[25px] shadow-sm mb-6 fade-in">
+                    <div class="flex justify-between items-center mb-4"><h3 class="font-bold text-lg">Withdraw Balance</h3><span class="text-xs bg-red-50 text-red-500 font-bold px-2 py-1 rounded">Min: 500 PKR</span></div>
+                    <div class="bg-blue-50 p-4 rounded-xl mb-4 text-center"><span class="text-xs text-gray-500">Current Balance</span><h1 class="text-2xl font-black text-blue-800">Rs ${user.balance.toFixed(2)}</h1></div>
+                    <div class="space-y-3">
+                        <input type="text" id="wName" placeholder="Account Holder Name" class="w-full border p-3 rounded-xl text-sm outline-none">
+                        <select id="wBank" class="w-full border p-3 rounded-xl text-sm outline-none bg-white">
+                            <option value="">Select Bank / Wallet</option><option value="EasyPaisa">EasyPaisa</option><option value="JazzCash">JazzCash</option><option value="Meezan Bank">Meezan Bank</option>
+                        </select>
+                        <input type="number" id="wNum" placeholder="Account Number" class="w-full border p-3 rounded-xl text-sm outline-none">
+                        <input type="number" id="wAmt" placeholder="Withdraw Amount" class="w-full border p-3 rounded-xl text-sm font-bold outline-none">
+                    </div>
+                    <button onclick="submitWithdraw()" class="w-full bg-red-500 text-white py-3.5 mt-6 rounded-xl font-bold shadow-lg active:scale-95 transition">REQUEST WITHDRAW</button>
+                    <p class="text-[10px] text-gray-400 text-center mt-3">Request will be pending until Admin approves.</p>
+                </div>
+                <div class="bg-white p-4 rounded-[20px] shadow-sm fade-in mb-20"><h4 class="font-bold text-gray-700 text-sm mb-3">Withdrawal History</h4><div id="withList" class="space-y-2 text-xs"></div></div>
+            `;
+            renderWithdrawList();
+        }
+
+        function renderProfile(container) {
+            container.innerHTML = `
+                <div class="bg-white p-5 rounded-[25px] shadow-sm mb-6 flex items-center gap-4 fade-in">
+                    <div class="w-16 h-16 rounded-full bg-gray-100 flex items-center justify-center text-3xl text-gray-300"><i class="fas fa-user-circle"></i></div>
+                    <div class="overflow-hidden">
+                        <h3 class="font-bold text-lg truncate">${user.email}</h3>
+                        <p class="text-xs text-gray-500">UID: ${userId.substring(0,8)}</p>
+                    </div>
+                </div>
+                <div class="bg-white rounded-[25px] shadow-sm overflow-hidden fade-in mb-6">
+                    ${profileBtn('Withdraw Money', 'fa-wallet', 'text-red-500', "switchTab('withdraw')")}
+                    ${profileBtn('Recharge Record', 'fa-history', 'text-blue-500', "switchTab('invest')")}
+                    <button onclick="document.getElementById('waPopup').classList.remove('hidden')" class="w-full flex items-center justify-between p-4 border-b border-gray-50 hover:bg-gray-50 transition">
+                        <div class="flex items-center gap-3"><i class="fab fa-whatsapp text-green-500 w-6 text-center"></i><span class="text-sm font-medium text-gray-700">Open WhatsApp Group</span></div><i class="fas fa-chevron-right text-gray-300 text-xs"></i>
+                    </button>
+                </div>
+                <div class="bg-red-50 rounded-[25px] shadow-sm overflow-hidden fade-in border border-red-100 mb-6">
+                    <button onclick="openAdmin()" class="w-full flex items-center justify-between p-4 hover:bg-red-100 transition"><div class="flex items-center gap-3"><i class="fas fa-user-shield text-red-600 w-6 text-center"></i><span class="text-sm font-bold text-red-600">Admin Panel (For You)</span></div><i class="fas fa-chevron-right text-red-400 text-xs"></i></button>
+                </div>
+                <div class="p-4 mt-2 mb-20">
+                    <button onclick="handleLogout()" class="w-full border text-red-500 border-red-100 py-3 rounded-xl font-bold text-sm bg-white shadow-sm">Log Out</button>
+                </div>
+            `;
+        }
+        function profileBtn(txt, icon, color, action) {
+            return `<button onclick="${action}" class="w-full flex items-center justify-between p-4 border-b border-gray-50 hover:bg-gray-50 transition"><div class="flex items-center gap-3"><i class="fas ${icon} ${color} w-6 text-center"></i><span class="text-sm font-medium text-gray-700">${txt}</span></div><i class="fas fa-chevron-right text-gray-300 text-xs"></i></button>`;
+        }
+
+        // --- ACTIONS ---
+
+        function setMethod(m) {
+            currMethod = m;
+            document.getElementById('payNum').innerText = payInfo[m].num;
+            document.getElementById('payTitle').innerText = payInfo[m].title;
+            document.getElementById('btn-ep').className = m === 'easypaisa' ? "flex-1 py-3 border bg-green-50 text-green-700 font-bold text-xs rounded-xl" : "flex-1 py-3 border bg-white text-gray-500 font-bold text-xs rounded-xl";
+            document.getElementById('btn-jc').className = m === 'jazzcash' ? "flex-1 py-3 border bg-red-50 text-red-700 font-bold text-xs rounded-xl" : "flex-1 py-3 border bg-white text-gray-500 font-bold text-xs rounded-xl";
+        }
+
+        function copyPay() { navigator.clipboard.writeText(payInfo[currMethod].num); showToast("Number Copied"); }
+        function copyWaLink() { navigator.clipboard.writeText(user.settings.waLink); showToast("Link Copied!"); }
+        function closeWaPopup() { document.getElementById('waPopup').classList.add('hidden'); }
+
+        function buyPlan(id) {
+            const p = plans.find(x => x.id === id);
+            if(user.balance >= p.price) {
+                user.balance -= p.price;
+                user.activePlans.push({ id: id, lastClaim: "never" });
+                saveUser();
+                showToast("Plan Activated!");
+                switchTab('work');
+            } else { showToast("Insufficient Balance"); switchTab('invest'); }
+        }
+
+        function claimMining(idx) {
+            const up = user.activePlans[idx];
+            const p = plans.find(x => x.id === up.id);
+            user.balance += p.daily;
+            user.todayEarn += p.daily;
+            user.activePlans[idx].lastClaim = new Date().toDateString();
+            saveUser();
+            renderWork(document.getElementById('mainContainer'));
+            showToast("Collected Rs " + p.daily);
+        }
+
+        function simReferral(lvl, earn) {
+            if(user.activePlans.length === 0) { showToast("Buy a plan first"); return; }
+            user.balance += earn;
+            user.teamEarn += earn;
+            saveUser();
+            showToast("Commission Added!");
+            renderTeam(document.getElementById('mainContainer'));
+        }
+
+        function submitDep() {
+            const amt = parseFloat(document.getElementById('depAmt').value);
+            const trx = document.getElementById('trxId').value;
+            if(!amt || amt < 600) return showToast("Min Deposit 600");
+            if(!trx || trx.length < 5) return showToast("Invalid TRX");
+            user.deposits.push({ id: Date.now(), amount: amt, trx: trx, method: currMethod, status: 'Pending', date: new Date().toLocaleDateString() });
+            saveUser();
+            showToast("Sent! Wait for Admin");
+            renderDeposit(document.getElementById('mainContainer'));
+        }
+
+        function submitWithdraw() {
+            const amt = parseFloat(document.getElementById('wAmt').value);
+            if(amt > user.balance) return showToast("Low Balance");
+            if(amt < 500) return showToast("Min 500");
+            user.balance -= amt;
+            user.withdraws.push({ id: Date.now(), amount: amt, bank: document.getElementById('wBank').value, num: document.getElementById('wNum').value, status: 'Pending', date: new Date().toLocaleDateString() });
+            saveUser();
+            showToast("Withdraw Sent!");
+            renderWithdraw(document.getElementById('mainContainer'));
+        }
+
+        function renderHistoryList() {
+            const list = document.getElementById('histList');
+            if(!list) return;
+            if(!user.deposits.length) list.innerHTML = "<p class='text-center text-gray-400'>No Records</p>";
+            else list.innerHTML = [...user.deposits].reverse().map(d => `<div class="flex justify-between items-center bg-gray-50 p-2 rounded border mb-1"><div><span class="font-bold text-gray-800">Rs ${d.amount}</span><p class="text-[10px] text-gray-400">${d.date}</p></div><span class="text-[10px] font-bold px-2 py-1 rounded ${d.status==='Approved'?'bg-green-100 text-green-600':(d.status==='Rejected'?'bg-red-100 text-red-600':'bg-yellow-100 text-yellow-600')}">${d.status}</span></div>`).join('');
+        }
+
+        function renderWithdrawList() {
+            const list = document.getElementById('withList');
+            if(!list) return;
+            if(!user.withdraws.length) list.innerHTML = "<p class='text-center text-gray-400'>No Records</p>";
+            else list.innerHTML = [...user.withdraws].reverse().map(d => `<div class="flex justify-between items-center bg-gray-50 p-2 rounded border mb-1"><div><span class="font-bold text-gray-800">Rs ${d.amount}</span><p class="text-[10px] text-gray-400">${d.date}</p></div><span class="text-[10px] font-bold px-2 py-1 rounded ${d.status==='Approved'?'bg-green-100 text-green-600':(d.status==='Rejected'?'bg-red-100 text-red-600':'bg-yellow-100 text-yellow-600')}">${d.status}</span></div>`).join('');
+        }
+
+        function openAdmin() {
+            document.getElementById('adminModal').classList.remove('hidden');
+            document.getElementById('adminWaInput').value = user.settings.waLink;
+            renderAdminLists();
+        }
+
+        function saveWaLink() {
+            const link = document.getElementById('adminWaInput').value;
+            if(link) { user.settings.waLink = link; saveUser(); showToast("Link Updated"); }
+        }
+
+        function renderAdminLists() {
+            const dList = document.getElementById('adminDepList');
+            const pendDeps = user.deposits.filter(d => d.status === 'Pending');
+            dList.innerHTML = pendDeps.length ? pendDeps.map(d => `<div class="border p-2 rounded bg-white text-xs mb-2"><p>Rs ${d.amount}</p><button onclick="adminAction('dep',${d.id},'Approved')" class="bg-green-500 text-white px-2 rounded">Approve</button></div>`).join('') : "No pending";
+
+            const wList = document.getElementById('adminWithList');
+            const pendWith = user.withdraws.filter(w => w.status === 'Pending');
+            wList.innerHTML = pendWith.length ? pendWith.map(w => `<div class="border p-2 rounded bg-white text-xs mb-2"><p>Rs ${w.amount}</p><button onclick="adminAction('with',${w.id},'Approved')" class="bg-green-500 text-white px-2 rounded">Approve</button></div>`).join('') : "No pending";
+        }
+
+        function adminAction(type, id, action) {
+            if(type === 'dep') {
+                const dep = user.deposits.find(d => d.id === id);
+                if(dep) { dep.status = action; if(action === 'Approved') user.balance += dep.amount; }
+            } else {
+                const w = user.withdraws.find(x => x.id === id);
+                if(w) { w.status = action; if(action === 'Rejected') user.balance += w.amount; }
+            }
+            saveUser();
+            renderAdminLists();
+            showToast(action);
+        }
+
+        function updateUI() {
+            document.getElementById('displayBalance').innerText = user.balance.toLocaleString(undefined, {minimumFractionDigits: 2});
+            document.getElementById('displayToday').innerText = "+" + user.todayEarn.toLocaleString();
+            document.getElementById('displayTeam').innerText = user.teamEarn.toLocaleString();
+        }
+
+        function showToast(msg) {
+            const t = document.getElementById("toast"); t.innerText = msg; t.className = "show";
+            setTimeout(() => { t.className = t.className.replace("show", ""); }, 3000);
+        }
+
+    </script>
+</body>
+</html>
